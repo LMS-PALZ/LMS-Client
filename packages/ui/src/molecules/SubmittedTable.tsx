@@ -4,6 +4,7 @@ import { DataTable, StatusBadge } from "@ssu/ui";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { StaffAssignmentsubmitted } from "@ssu/types";
 import { EllipsisVertical } from "lucide-react";
+import { isSubmissionGraded } from "@ssu/utils";
 import { useMemo, useRef, useState, useEffect } from "react";
 
 interface StudentsTableProps {
@@ -13,7 +14,8 @@ interface StudentsTableProps {
   canGrade?: boolean;
 }
 
-function formatDate(dateString: string) {
+function formatDate(dateString: string | null | undefined) {
+  if (!dateString) return "—";
   return new Date(dateString).toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
@@ -32,8 +34,7 @@ function SubmissionActions({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const status = String(submission.status ?? "").toLowerCase();
-  const isGraded = status === "graded";
+  const isGraded = isSubmissionGraded(submission);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -118,7 +119,7 @@ export function SubmittedTable({
         header: "Score",
         cell: ({ row }) => (
           <span className="text-sm">
-            {row.original.score !== null
+            {row.original.score !== null && row.original.score !== undefined
               ? `${row.original.score}/${weight}`
               : "N/A"}
           </span>
@@ -129,7 +130,10 @@ export function SubmittedTable({
         header: "Date Submitted",
         cell: ({ row }) => (
           <span className="text-sm">
-            {formatDate(row.original.submittedAt)}
+            {String(row.original.submissionSource ?? "").toLowerCase() ===
+            "offline"
+              ? "Graded offline"
+              : formatDate(row.original.submittedAt)}
           </span>
         ),
       },

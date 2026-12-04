@@ -47,13 +47,25 @@ export function isAdminStaffRole(role: UserRole | string | undefined): boolean {
 }
 
 /**
- * Tutors and super admins can grade.
- * Plain admins cannot perform tutor grading work.
+ * Tutors, admins and super admins can grade and regrade submissions
+ * (matches PATCH /staff/assessments/grade/{submissionId}/{studentId}).
  */
 export function canGradeAssessments(
   role: UserRole | string | undefined,
 ): boolean {
-  return canPerformTutorWork(role);
+  return canPerformTutorWork(role) || isAdminStaffRoleUtil(role);
+}
+
+/**
+ * Tutors, admins and super admins can record offline assessments and record
+ * offline grades. Note: the API docs for
+ * POST /staff/assessments/offline/{assessmentId}/{studentId} list admins and
+ * super admins only, so tutors also need backend permission.
+ */
+export function canRecordOfflineGrades(
+  role: UserRole | string | undefined,
+): boolean {
+  return canPerformTutorWork(role) || isAdminStaffRoleUtil(role);
 }
 
 /**

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button, Input, AlertBanner, Spinner } from "@ssu/ui";
 import { ExternalLink, Link2, FileText } from "lucide-react";
+import { isSubmissionGraded, readStaffName } from "@ssu/utils";
 import {
   getErrorMessage,
   mutationToast,
@@ -14,7 +15,7 @@ interface Props {
   submissionId: string;
   studentId: string;
   studentName: string;
-  submittedAt: string;
+  submittedAt: string | null;
   status: string;
   score: number | null;
   feedback: string | null;
@@ -27,11 +28,27 @@ interface Props {
     fileSizeMb: number;
   };
   submissionLink?: string | null;
+  /** "offline" when an admin recorded the grade for off-platform work. */
+  submissionSource?: "online" | "offline" | string;
+  /** Staff-only note recorded with an offline grade. */
+  internalNote?: string | null;
+  /** Staff-only evidence file recorded with an offline grade. */
+  evidence?: {
+    url: string;
+    originalName?: string;
+    fileType?: string;
+    fileSizeMb?: number;
+  } | null;
+  /** When the grade was entered. */
+  gradedAt?: string | null;
+  /** Staff who entered the grade (populated user, when sent). */
+  gradedBy?: unknown;
   onClose: () => void;
   canGrade?: boolean;
 }
 
-function formatDate(dateString: string) {
+function formatDate(dateString: string | null | undefined) {
+  if (!dateString) return "";
   return new Date(dateString).toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
@@ -54,13 +71,24 @@ export function GradeSubmissionForm({
   weight,
   file,
   submissionLink,
+  submissionSource,
+  internalNote,
+  evidence,
+  gradedAt,
+  gradedBy,
   onClose,
   canGrade = true,
 }: Props) {
+  const graderName = readStaffName(gradedBy);
+  const isOffline = String(submissionSource ?? "").toLowerCase() === "offline";
   const gradeMutation = useGradeSubmissionMutation(assessmentId);
   const [score, setScore] = useState(initialScore?.toString() ?? "");
   const [feedback, setFeedback] = useState(initialFeedback ?? "");
-  const isGraded = String(status ?? "").toLowerCase() === "graded";
+  const isGraded = isSubmissionGraded({
+    status,
+    submissionSource,
+    score: initialScore,
+  });
 
   const handleSubmit = async () => {
     if (!score) return;
@@ -112,12 +140,44 @@ export function GradeSubmissionForm({
             </span>
           </div>
           <p className="text-[13px] text-[#6B7280]">
-            Submitted on {formatDate(submittedAt)}
+            {isOffline
+              ? [
+                  "Offline",
+                  graderName
+                    ? `recorded by ${graderName}`
+                    : "recorded by staff",
+                  gradedAt ? `on ${formatDate(gradedAt)}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : submittedAt
+                ? `Submitted on ${formatDate(submittedAt)}`
+                : "No submission date"}
           </p>
         </div>
       </div>
 
-      <div>
+      {isOffline ? (
+        <div className="space-y-3 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+          <p className="text-[13px] font-semibold text-[#1D1D1D]">Staff only</p>
+          <p className="text-[13px] leading-6 text-[#475569]">
+            {internalNote?.trim() || "No internal note."}
+          </p>
+          {evidence?.url ? (
+            <a
+              href={evidence.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-[#4E845F] hover:opacity-80"
+            >
+              {evidence.originalName || "Open evidence"}
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className={isOffline ? "hidden" : undefined}>
         <h3 className="mb-3 text-[14px] font-semibold text-[#1D1D1D]">
           Attached file
         </h3>
@@ -207,7 +267,7 @@ export function GradeSubmissionForm({
         )}
         {!canGrade ? (
           <p className="mt-2 text-[13px] text-[#6B7280]">
-            Only tutors can grade or regrade submissions.
+            You don't have permission to grade submissions.
           </p>
         ) : null}
       </div>

@@ -3,6 +3,10 @@
 import {
   AssessmentListToolbar,
   AssessmentProgressInsight,
+  OfflineScoresSection,
+  isOfflineSubmission,
+  toOfflineScore,
+  type OfflineScore,
 } from "@/components/assessments";
 import { assignmentCardProps } from "@/lib/assignment-display";
 import {
@@ -50,11 +54,9 @@ export function AssessmentsPage() {
   const { programId } = useEnrolledProgram();
 
   const assignments = useStudentassignments(programId);
-  const { data: submissions, isLoading: submissionsLoading } = useMySubmissions(
-    {
-      enabled: activeTab === "Submitted",
-    },
-  );
+  // Always loaded: the offline scores section reads from it too.
+  const { data: submissions, isLoading: submissionsLoading } =
+    useMySubmissions();
   const { data: overallProgress } = useStudentOverallProgress(programId);
 
   const filtered = useMemo(() => {
@@ -119,9 +121,17 @@ export function AssessmentsPage() {
     });
   }, [assignments.data, submissions, statusFilter, searchQuery, activeTab]);
 
+  const offlineScores = useMemo<OfflineScore[]>(() => {
+    const list = Array.isArray(submissions) ? submissions : [];
+    return list
+      .filter(isOfflineSubmission)
+      .map(toOfflineScore)
+      .filter((s): s is OfflineScore => s !== null);
+  }, [submissions]);
+
   const visible = filtered.slice(0, visibleCount);
   const hasMore = visibleCount < filtered.length;
-  const scorePercent = overallProgress?.percentage ?? 10;
+  const scorePercent = Number(overallProgress?.percentage) || 0;
 
   return (
     <div className="space-y-6">
@@ -136,6 +146,8 @@ export function AssessmentsPage() {
       )}
 
       <AssessmentProgressInsight scorePercent={scorePercent} />
+
+      <OfflineScoresSection scores={offlineScores} />
 
       <section className="space-y-4">
         <h2 className="text-[17px] font-bold text-neutral-900 sm:text-[18px]">
