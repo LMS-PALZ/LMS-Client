@@ -200,6 +200,8 @@ export interface StudentInfo {
 /** Full admin student detail payload from GET /admins/students/:id */
 export interface AdminStudentDetails {
   id: string;
+  /** Enrolled program id, used to load the student's assessments. */
+  programId?: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -301,7 +303,9 @@ export interface StaffAssignmentsubmitted {
       url: string;
     };
   };
-  submissionType: "file" | "url";
+  submissionType: "file" | "url" | "link" | "offline";
+  /** "offline" when an admin recorded the grade for work done off-platform. */
+  submissionSource?: "online" | "offline";
   file?: {
     url: string;
     originalName: string;
@@ -313,7 +317,26 @@ export interface StaffAssignmentsubmitted {
   score: number | null;
   feedback: string | null;
   comment: string | null;
-  submittedAt: string;
+  /** Staff-only; set on offline grades. */
+  internalNote?: string | null;
+  /** Staff-only evidence file on offline grades (the API's field name). */
+  internalEvidence?: {
+    url: string | null;
+    originalName?: string | null;
+    fileType?: string | null;
+    fileSizeMb?: number | null;
+  } | null;
+  /** Older/alternate name for internalEvidence. */
+  evidence?: {
+    url: string;
+    originalName?: string;
+    fileType?: string;
+    fileSizeMb?: number;
+  } | null;
+  submittedAt: string | null;
+  gradedAt?: string | null;
+  /** Staff who entered the grade, when the API populates it. */
+  gradedBy?: unknown;
 }
 
 export interface Trainers {

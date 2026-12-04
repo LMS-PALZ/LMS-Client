@@ -1,14 +1,18 @@
 "use client";
 
-import { Button, DataTableSkeleton, useAdminModal } from "@ssu/ui";
-import { useAdminPrograms, useStudentList } from "@ssu/queries";
+import { DataTableSkeleton, useAdminModal } from "@ssu/ui";
+import { useAdminPrograms, useSession, useStudentList } from "@ssu/queries";
 import type { AdminRegisterStudentFormValues } from "@ssu/schema";
 import type { Student } from "@ssu/types";
-import { UserPlus } from "lucide-react";
+import { adminPath } from "@ssu/config/portal-paths";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { OFFLINE_ASSESSMENTS_PATH } from "@/components/offline-assessments/format";
+import { canRecordOfflineGrades } from "@/lib/admin-roles";
 import { RegisterStudent } from "@/views/StudentManagement/RegisterStudent";
 import { Card } from "./Card";
 import { StatusDialog } from "./StatusDialog";
+import { ManageStudentsMenu } from "./students/ManageStudentsMenu";
 import { Table } from "./Table";
 import {
   ALL_PROGRAMS_TAB,
@@ -19,6 +23,8 @@ import {
 const PAGE_SIZE = 10;
 
 export function StudentManagement() {
+  const router = useRouter();
+  const { data: user } = useSession();
   const { openModal, closeModal } = useAdminModal();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -173,20 +179,18 @@ export function StudentManagement() {
         <div className="flex justify-end">
           {showTableLoader || isProgramsLoading ? (
             <div
-              className="h-11 w-[180px] animate-pulse rounded-[30px] bg-[#EEF2F6]"
+              className="h-11 w-[200px] animate-pulse rounded-[30px] bg-[#EEF2F6]"
               aria-hidden
             />
           ) : (
-            <Button
-              type="button"
-              variant="primary"
-              size="lg"
-              onClick={() => openRegisterModal()}
-              className="flex items-center gap-2 rounded-[30px] py-2 text-[var(--color-surface)]"
-            >
-              <UserPlus size={18} />
-              Register Student
-            </Button>
+            <ManageStudentsMenu
+              onRegister={() => openRegisterModal()}
+              onOfflineAssessments={
+                canRecordOfflineGrades(user?.role)
+                  ? () => router.push(adminPath(OFFLINE_ASSESSMENTS_PATH))
+                  : undefined
+              }
+            />
           )}
         </div>
 

@@ -39,7 +39,32 @@ export function buildAdminBreadcrumbs(pathname: string): PageBreadcrumbItem[] {
     return [{ label: "Courses", href: coursesBase }, { label: "Course" }];
   }
 
+  const offlineBase = `${studentsBase}/offline-assessments`;
+  if (pathname === offlineBase || pathname.startsWith(`${offlineBase}/`)) {
+    return pathname === offlineBase
+      ? [
+          { label: "Students", href: studentsBase },
+          { label: "Offline assessments" },
+        ]
+      : [
+          { label: "Students", href: studentsBase },
+          { label: "Offline assessments", href: offlineBase },
+          { label: "Assessment" },
+        ];
+  }
+
   if (pathname.startsWith(`${studentsBase}/`) && pathname !== studentsBase) {
+    const [studentId, section] = pathname
+      .slice(studentsBase.length + 1)
+      .split("/")
+      .filter(Boolean);
+    if (section === "assessments") {
+      return [
+        { label: "Students", href: studentsBase },
+        { label: "Student", href: `${studentsBase}/${studentId}` },
+        { label: "Assessment" },
+      ];
+    }
     return [{ label: "Students", href: studentsBase }, { label: "Student" }];
   }
 
