@@ -1244,14 +1244,32 @@ function mapAdminStudentDetails(raw: unknown) {
       ? completion.totalWeeks
       : Number(completion.totalWeeks ?? 0) || 0;
 
+  // Spec documents `program` as a ProgramSummary object; older payloads send
+  // a plain string. Accept either, plus a top-level `programId`.
+  const programObj =
+    row.program &&
+    typeof row.program === "object" &&
+    !Array.isArray(row.program)
+      ? (row.program as Record<string, unknown>)
+      : null;
+  const programId = String(
+    row.programId ?? programObj?.id ?? programObj?._id ?? "",
+  ).trim();
+
   return {
     id: String(row.id ?? ""),
+    programId: programId || undefined,
     firstName: typeof row.firstName === "string" ? row.firstName : "",
     lastName: typeof row.lastName === "string" ? row.lastName : "",
     email: typeof row.email === "string" ? row.email : "",
     phoneNumber: typeof row.phoneNumber === "string" ? row.phoneNumber : "",
     program: typeof row.program === "string" ? row.program : undefined,
-    programTitle: typeof row.programTitle === "string" ? row.programTitle : "",
+    programTitle:
+      typeof row.programTitle === "string"
+        ? row.programTitle
+        : typeof programObj?.title === "string"
+          ? programObj.title
+          : "",
     cohortName: typeof row.cohortName === "string" ? row.cohortName : "",
     enrollmentDate:
       typeof row.enrollmentDate === "string" ? row.enrollmentDate : "",
@@ -1974,6 +1992,56 @@ export async function gradeAssessmentSubmission(
     return {
       ok: false as const,
       message: error.response?.data?.message || "Failed to grade submission.",
+    };
+  }
+}
+
+/**
+ * Record a grade for work a student completed outside the platform.
+ * Admins and super admins only. `internalNote` and `evidence` are staff-only;
+ * `feedback` is shown to the student.
+ */
+export async function recordOfflineAssessmentGrade(
+  assessmentId: string,
+  studentId: string,
+  data: {
+    score: number;
+    feedback?: string;
+    internalNote?: string;
+    evidence?: File | null;
+  },
+) {
+  try {
+    const token = getStoredAuthToken();
+    const formData = new FormData();
+
+    formData.append("score", String(data.score));
+    if (data.feedback?.trim())
+      formData.append("feedback", data.feedback.trim());
+    if (data.internalNote?.trim())
+      formData.append("internalNote", data.internalNote.trim());
+    if (data.evidence) formData.append("evidence", data.evidence);
+
+    const res = await axios.post(
+      `${API_BASE_URL}/api/v1/staff/assessments/offline/${assessmentId}/${studentId}`,
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    );
+
+    return {
+      ok: true as const,
+      data: res.data.data,
+      message: res.data.message,
+    };
+  } catch (error: any) {
+    return {
+      ok: false as const,
+      message:
+        error.response?.data?.message || "Failed to record offline score.",
     };
   }
 }
